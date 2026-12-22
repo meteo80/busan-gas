@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>부산 주유소 최저가</title>
+<meta name="description" content="내 위치와 가는 길에서 가장 싼 부산 주유소 찾기">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#eef1f0;--card:#fff;--ink:#17211f;--sub:#5d6b68;--line:#d8dfdd;--key:#00695c;--keysoft:#dcefeb;--me:#e8442e;--up:#c62828;--down:#1558b0;--sh:0 2px 12px rgba(20,40,36,.2)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px}
+#app{position:relative;height:100vh;height:100dvh}
+#map{position:absolute;inset:0;z-index:0;background:#dfe6e4}
+#top{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:10px 12px}
+h1{display:none}
+.here{display:flex;align-items:center;gap:10px}
+.here svg{flex:none;width:28px;height:34px}
+.here div{flex:1;min-width:0}
+#addr{font-size:20px;font-weight:700;line-height:1.25;word-break:keep-all}
+#road{font-size:13px;color:var(--sub)}
+#rform{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:9px}
+#rform input{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px;background:#f7f9f8}
+.opts{display:flex;gap:6px;margin-top:7px}
+.opts select{flex:1;min-width:0}
+.btn,select{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 11px;min-height:40px}
+.btn:hover{border-color:var(--key)}
+.btn:disabled{opacity:.5;cursor:default}
+.go{background:var(--key);color:#fff;border-color:var(--key);font-weight:700}
+#msg{margin-top:7px;background:#fff4d6;border-radius:11px;box-shadow:var(--sh);padding:8px 12px;font-size:13.5px}
+.chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;padding:0 2px 8px}
+.chips::-webkit-scrollbar{display:none}
+.chips>*{flex:none;box-shadow:var(--sh);min-height:38px;padding-block:5px}
+.chips select{border-color:transparent;max-width:130px}
+.seg{display:flex;padding:0!important;background:var(--card);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:none;padding:6px 12px}
+.seg button[aria-pressed=true]{background:var(--key);color:#fff;font-weight:700}
+#sheet{position:absolute;z-index:2;left:0;right:0;bottom:0;height:196px;background:var(--card);border-radius:18px 18px 0 0;box-shadow:0 -2px 14px rgba(20,40,36,.2);display:flex;flex-direction:column;transition:height .22s ease-out}
+#sheet.open{height:72dvh;z-index:4}
+#grip{flex:none;border:0;background:none;width:100%;height:26px;touch-action:none}
+#grip::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#b9c4c1;margin:auto}
+#sum{flex:none;padding:0 16px 9px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}
+#sum .big{font-size:27px;font-weight:700;color:var(--key);font-variant-numeric:tabular-nums;line-height:1.2}
+#sum p{margin:0;color:var(--sub);font-size:13px}
+#sum .full{flex-basis:100%}
+#scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.up{color:var(--up)}.down{color:var(--down)}
+ol{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:24px 1fr auto;gap:0 8px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+#list li.on{background:var(--keysoft)}
+#list li.empty{display:block;color:var(--sub);cursor:default}
+.rank{color:var(--sub);font-variant-numeric:tabular-nums}
+.name{border:0;background:none;padding:0;text-align:left;font-weight:700}
+.meta{font-size:13px;color:var(--sub)}
+.meta a{color:var(--key);display:inline-block;padding:3px 0}
+.price{text-align:right;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.price small{display:block;font-size:12px;font-weight:400;color:var(--sub)}
+footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--sub);font-size:12px}
+.pin{background:var(--card);border:1.5px solid var(--key);border-radius:8px;font:700 12.5px/22px "Malgun Gothic",sans-serif;text-align:center;color:var(--key);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pin.best{background:var(--key);color:#fff}
+.pin.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.me svg{position:absolute;left:0;top:0;width:46px;height:56px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.me::before{content:"";position:absolute;left:3px;top:34px;width:40px;height:40px;border-radius:50%;background:var(--me);opacity:.25;animation:pulse 2s ease-out infinite}
+@keyframes pulse{from{transform:scale(.3);opacity:.5}to{transform:scale(1.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.me::before{animation:none}#sheet{transition:none}}
+.leaflet-popup-content{margin:10px;display:grid;gap:6px}
+.leaflet-control-attribution{font-size:10px}
+#setup{position:absolute;inset:0;z-index:6;background:var(--bg);overflow:auto;padding:8vh 16px}
+#setup section{max-width:560px;margin:auto;background:var(--card);border-radius:14px;padding:24px}
+#setup h2{margin:0 0 8px;font-size:20px}
+#setup ol{list-style:decimal;padding-left:22px;margin:12px 0}
+#setup form{display:flex;gap:8px}
+#setup input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px}
+#kerr{color:var(--up);min-height:1.5em;margin:8px 0 0}
+@media(max-width:899px){.leaflet-top{top:var(--pt,190px)}.leaflet-bottom{bottom:196px}.leaflet-control-zoom{display:none}}
+@media(min-width:900px){
+ #app{display:grid;grid-template-columns:390px 1fr;grid-template-rows:auto 1fr}
+ #map{position:relative;inset:auto;grid-area:1/2/3/3}
+ #top{position:relative;inset:auto;grid-area:1/1;background:var(--card);padding:12px 14px 0;border-right:1px solid var(--line)}
+ h1{display:block;font-size:14px;color:var(--key);margin:0 0 6px}
+ #top .card{padding:0;box-shadow:none;border-radius:0}
+ #addr{font-size:23px}
+ .chips{flex-wrap:wrap;overflow:visible;padding:0 0 10px}
+ .chips>*{box-shadow:none;border:1px solid var(--line)}
+ .chips select{border-color:var(--line)}
+ #msg{box-shadow:none}
+ #sheet,#sheet.open{position:relative;grid-area:2/1;height:auto;min-height:0;border-radius:0;box-shadow:none;border-right:1px solid var(--line);z-index:1}
+ #grip{display:none}
+ #sum{padding-top:9px;border-top:1px solid var(--line)}
+ #list li:hover:not(.empty){background:#f6f9f8}
+ #list li.on:hover{background:var(--keysoft)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+  <div id="top">
+    <div class="card">
+      <h1>부산 주유소 최저가</h1>
+      <div class="here"><svg viewBox="0 0 46 56" aria-hidden="true"><use href="#mepin"/></svg>
+        <div><div id="addr">현재 위치 확인 중</div><div id="road"></div></div>
+        <button class="btn" id="locate" type="button">내 위치</button></div>
+      <form id="rform">
+        <input id="ra" aria-label="출발지" placeholder="출발: 내 위치" enterkeyhint="next">
+        <input id="rb" aria-label="도착지" placeholder="도착지 입력" enterkeyhint="search">
+        <button class="btn go" id="rgo">찾기</button>
+      </form>
+      <div class="opts" id="ropts" hidden>
+        <select id="rw" aria-label="경로에서 떨어진 거리"><option value="0.5">500m 안</option><option value="1" selected>1km 안</option><option value="2">2km 안</option></select>
+        <select id="ro" aria-label="경로 정렬"><option value="price">싼 순서</option><option value="at">가는 순서</option></select>
+        <button class="btn" id="rx" type="button">경로 닫기</button>
+      </div>
+    </div>
+    <div id="msg" role="status" hidden></div>
+    <div class="chips">
+      <div class="seg" id="sort"><button data-s="dist" aria-pressed="true">가까운순</button><button data-s="price" aria-pressed="false">가격순</button></div>
+      <div class="seg" id="fuel"><button data-f="B027" aria-pressed="true">휘발유</button><button data-f="D047" aria-pressed="false">경유</button><button data-f="B034" aria-pressed="false">고급</button></div>
+      <select id="gu" aria-label="구·군"><option value="">부산 전체</option></select>
+      <select id="brand" aria-label="상표"><option value="">모든 상표</option></select>
+    </div>
+  </div>
+  <div id="sheet">
+    <button id="grip" aria-label="목록 펼치기" aria-expanded="false"></button>
+    <div id="sum"></div>
+    <div id="scroll"><ol id="list"></ol>
+      <footer><span id="when"></span> <button class="btn" id="reload" type="button">가격 새로고침</button>
+      <p>자료: 한국석유공사 오피넷. 가격순은 구·군마다 싼 순서로 최대 20곳, 가까운순은 내 위치 5km 안의 주유소까지 나옵니다. 장소 검색과 길찾기는 OpenStreetMap 자료를 씁니다. 실제 가격은 주유소에서 확인해 주세요.</p></footer></div>
+  </div>
+  <div id="setup" hidden><section>
+    <h2>오피넷 인증키를 한 번만 넣어 주세요</h2>
+    <p>가격은 한국석유공사 오피넷에서 받아옵니다. 무료 인증키가 필요하고, 키는 이 PC에만 저장됩니다.</p>
+    <ol><li><a href="https://www.opinet.co.kr/user/custapi/openApiNew.do" target="_blank" rel="noopener">오피넷 인증키 발급 페이지</a>에서 회원가입·로그인</li><li>인증키 발급을 신청하고 받은 키를 복사</li><li>아래에 붙여넣고 저장</li></ol>
+    <form id="kform"><input id="key" type="password" autocomplete="off" aria-label="인증키" placeholder="인증키" required><button class="btn go" id="kbtn">저장</button></form>
+    <p id="kerr" role="alert"></p></section></div>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mepin" viewBox="0 0 46 56"><path d="M23 55C19 47 3 37 3 22a20 20 0 0 1 40 0c0 15-16 25-20 33z" fill="#e8442e" stroke="#fff" stroke-width="2.5"/><circle cx="23" cy="22" r="14.5" fill="#fff"/><path d="M14.5 23.5l2.2-6a2.6 2.6 0 0 1 2.5-1.7h7.6a2.6 2.6 0 0 1 2.5 1.7l2.2 6v5.3a1 1 0 0 1-1 1h-1.7a1 1 0 0 1-1-1v-1.2h-9.6v1.2a1 1 0 0 1-1 1h-1.7a1 1 0 0 1-1-1z" fill="#e8442e"/><path d="M17.8 21.8l1.3-3.5h7.8l1.3 3.5z" fill="#fff"/><circle cx="18" cy="25" r="1.4" fill="#fff"/><circle cx="28" cy="25" r="1.4" fill="#fff"/></symbol></svg>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const BRAND={SKE:'SK에너지',GSC:'GS칼텍스',HDO:'HD현대오일뱅크',SOL:'S-OIL',RTE:'자영알뜰',RTO:'자영알뜰',RTX:'고속도로알뜰',NHO:'농협알뜰',ETC:'자가상표',E1G:'E1',SKG:'SK가스'};
+const st={fuel:'B027',sort:'dist',data:null,me:null,acc:0,addr:null,near:[],warn:'',route:null,pt:{},sel:null,req:0};
+let map,layer,pins={};
+const won=n=>Math.round(n).toLocaleString('ko-KR');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function say(t){const m=[st.warn,t].filter(Boolean).join(' ');$('msg').textContent=m;$('msg').hidden=!m}
+const phone=()=>innerWidth<900;
+function pads(){if(!phone())return{paddingTopLeft:[40,40],paddingBottomRight:[40,40]};const t=$('top').getBoundingClientRect().bottom;document.body.style.setProperty('--pt',t+'px');return{paddingTopLeft:[24,t+30],paddingBottomRight:[24,210]}}
+function sheet(open){$('sheet').classList.toggle('open',open);$('grip').setAttribute('aria-expanded',open);$('grip').setAttribute('aria-label',open?'목록 접기':'목록 펼치기')}
+function press(box,b){box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+function km(a,b){const r=Math.PI/180,h=Math.sin((a[0]-b[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((a[1]-b[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(h))}
+function dist(s){return !st.me||s.lat==null?null:km([s.lat,s.lon],st.me)}
+const LOCAL=['localhost','127.0.0.1'].includes(location.hostname); // PC 앱인지, 인터넷 사이트인지
+async function web(url,what){try{const r=await fetch(url);if(!r.ok)throw 0;return await r.json()}catch{throw Error(what+' 서비스에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}}
+const OSM='https://nominatim.openstreetmap.org/';
+async function findPlace(t){
+  const r=await web(OSM+'search?'+new URLSearchParams({q:t,format:'jsonv2',limit:1,countrycodes:'kr','accept-language':'ko',viewbox:'128.7,35.4,129.35,34.95'}),'장소 검색');
+  if(!r.length)throw Error(`'${t}'을(를) 찾지 못했습니다. 도로명주소나 역 이름으로 넣거나, 지도를 눌러 지정해 주세요.`);
+  return{lat:+r[0].lat,lon:+r[0].lon,name:r[0].display_name}}
+async function findAddress(p){
+  const a=(await web(OSM+'reverse?'+new URLSearchParams({lat:p[0].toFixed(4),lon:p[1].toFixed(4),format:'jsonv2',zoom:18,'accept-language':'ko'}),'주소 확인')).address||{};
+  const city=(a.city||a.province||a.state||'').replace(/특별자치시|특별자치도|광역시|특별시/,'');
+  return{main:[city,a.borough||a.city_district||a.county,a.suburb||a.quarter||a.town||a.village].filter(Boolean).join(' '),road:[a.road,a.house_number].filter(Boolean).join(' ')}}
+async function getRoute(a,b){
+  const d=await web(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`,'길찾기'),r=d.routes&&d.routes[0];
+  if(!r)throw Error('두 곳을 잇는 찻길을 찾지 못했습니다.');
+  return{line:r.geometry.coordinates.map(([x,y])=>[y,x]),km:r.distance/1000,min:r.duration/60}}
+async function post(url,body){let r;try{r=await(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json()}catch{throw Error('앱이 꺼져 있습니다. 주유소최저가_실행.vbs로 다시 켜 주세요.')}if(r.error)throw Error(r.error);return r}
+// 경로 선까지의 거리(off)와 출발지에서 온 거리(at), km
+function along(s,line,cum){let off=1e9,at=0;const kx=111.32*Math.cos(s.lat*Math.PI/180),ky=110.9;
+  for(let i=1;i<line.length;i++){const ax=(line[i-1][1]-s.lon)*kx,ay=(line[i-1][0]-s.lat)*ky,dx=(line[i][1]-s.lon)*kx-ax,dy=(line[i][0]-s.lat)*ky-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0,o=Math.hypot(ax+t*dx,ay+t*dy);if(o<off){off=o;at=cum[i-1]+t*(cum[i]-cum[i-1])}}
+  return{off,at}}
+function diff(n){if(n==null)return'';if(Math.abs(n)<.005)return'변동 없음';const v=Number.isInteger(n)?won(Math.abs(n)):Math.abs(n).toFixed(2);return`<span class="${n>0?'up':'down'}">${n>0?'▲':'▼'} ${v}</span>`}
+
+async function getPrices(force){
+  const id=++st.req;$('reload').disabled=true;$('when').textContent='가격을 받아오는 중';
+  let d;
+  try{d=await(await fetch(LOCAL?`/api/prices?fuel=${st.fuel}${force?'&force=1':''}`:`data/${st.fuel}.json`,{cache:'no-cache'})).json();
+    if(!LOCAL&&Date.now()/1000-d.ts>86400)d.error='오늘 가격이 아직 올라오지 않았습니다.'}
+  catch{d={error:LOCAL?'앱이 꺼져 있습니다. 주유소최저가_실행.vbs로 다시 켜 주세요.':'가격을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'}}
+  if(id!==st.req)return;
+  $('reload').disabled=false;st.warn='';
+  $('setup').hidden=!d.needKey;
+  if(d.needKey){$('when').textContent='';say('');return}
+  if(!d.stations){
+    if(st.data&&st.data.fuel===st.fuel){$('when').textContent=`${st.data.date} ${st.data.time} 조회`;say(d.error);return}
+    st.data=null;$('when').textContent='';say(d.error);draw();return}
+  st.data=d;
+  $('when').textContent=`${d.date} ${d.time} 조회`;
+  st.warn=d.error?`${d.error} 지금 보이는 가격은 ${d.date} ${d.time}에 받은 것입니다.`:'';say('');
+  options($('gu'),'부산 전체',d.areas.map(a=>[a,a]));
+  options($('brand'),'모든 상표',[...new Set(d.stations.map(s=>s.brand))].map(b=>[b,BRAND[b]||b]));
+  draw(true);loadNear();
+}
+const SAVED='myPlace';
+function saved(){try{const p=JSON.parse(localStorage.getItem(SAVED));return Array.isArray(p)&&p.length===2?p:null}catch{return null}}
+function locate(){return new Promise(res=>{
+  const fail=m=>{const p=saved();if(p){setMe(p,0,true);res('')}else res(m)};
+  if(!navigator.geolocation)return fail('이 브라우저는 위치 확인을 지원하지 않습니다.');
+  navigator.geolocation.getCurrentPosition(p=>{setMe([p.coords.latitude,p.coords.longitude],p.coords.accuracy,false);res('')},
+    e=>fail(e.code===1?'위치 사용이 꺼져 있습니다.':'현재 위치를 확인하지 못했습니다.'),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})})}
+async function setMe(p,acc,manual){
+  const same=st.me&&km(st.me,p)<.03;st.me=p;st.acc=acc;st.manual=manual;
+  if(same&&st.addr)return;
+  st.addr=null;$('addr').textContent='주소 확인 중';$('road').textContent='';
+  let a;try{a=await findAddress(p)}catch{a={main:'',road:''}}
+  if(st.me!==p)return;
+  st.addr=a;$('addr').textContent=a.main||'주소를 확인하지 못했습니다';
+  $('road').textContent=[a.road,st.manual?'지도에서 지정한 위치':st.acc>1000?`최대 ${Math.round(st.acc/1000)}km 오차 가능`:''].filter(Boolean).join(' · ')}
+async function nearMe(){
+  setSort('dist');
+  const e=await locate();if(st.sort!=='dist')return;
+  if(!st.me){$('addr').textContent='현재 위치를 알 수 없습니다';$('road').textContent='';
+    setSort('price');draw(true);return say(e+' 지도를 눌러 내 위치를 지정하거나, 윈도우 설정(휴대폰은 브라우저)에서 위치를 켜 주세요.')}
+  say('');draw(true);loadNear()}
+async function loadNear(){ // 내 위치 5km 안, 또는 경로를 따라 8km마다 반경 5km
+  const f=st.fuel,mode=st.sort,rt=st.route;let pts;
+  if(!st.data)return;
+  if(mode==='dist'&&st.me)pts=[st.me];else if(mode==='route'&&rt)pts=rt.points;else return;
+  if(!LOCAL){const x=st.data.extra||[];if(mode==='dist')st.near=x;else{rt.near=x;const all=[...st.data.stations,...x].filter(s=>s.lat!=null);
+      if(pts.some(p=>!all.some(s=>km(p,[s.lat,s.lon])<8)))say('부산과 그 주변을 벗어난 구간의 주유소는 나오지 않습니다.')}return draw(true)}
+  try{const r=await post('/api/near',{fuel:f,points:pts});
+    if(f!==st.fuel||mode!==st.sort||rt!==st.route)return;
+    if(mode==='dist')st.near=r.stations;else rt.near=r.stations;draw(true)}
+  catch(e){if(f===st.fuel&&mode===st.sort)say(e.message+' 구·군별 최저가 주유소만 보여 드립니다.')}}
+function setSort(s){st.sort=s;$('sort').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));$('ropts').hidden=s!=='route';$('gu').hidden=s==='route'}
+async function findRoute(){
+  $('rgo').disabled=true;say('경로를 찾는 중입니다.');
+  try{
+    const pt=async k=>{const el=$('r'+k),t=el.value.trim(),p=st.pt[k];
+      if(p&&p.text===t)return p;
+      if(t){const r=await findPlace(t);return st.pt[k]={text:t,...r}}
+      if(k==='b')throw Error('도착지를 넣어 주세요.');
+      const e=await locate();if(!st.me)throw Error(e+' 출발지를 직접 넣어 주세요.');
+      return{lat:st.me[0],lon:st.me[1],name:'내 위치'}};
+    const a=await pt('a'),b=await pt('b'),r=await getRoute(a,b);
+    const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+km(r.line[i-1],r.line[i]));
+    const points=[r.line[0]];let last=0;cum.forEach((c,i)=>{if(c-last>=8||i===cum.length-1){points.push(r.line[i]);last=c}});
+    st.route={...r,cum,points,a,b,near:[]};st.sel=null;setSort('route');say('');sheet(false);document.activeElement.blur();draw(true);await loadNear();
+  }catch(e){say(e.message)}finally{$('rgo').disabled=false}}
+function options(el,all,rows){const v=el.value;el.innerHTML=`<option value="">${all}</option>`+rows.map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');el.value=rows.some(r=>r[0]===v)?v:''}
+
+function mapClick(e){
+  const box=document.createElement('div'),p=[e.latlng.lat,e.latlng.lng];box.style.cssText='display:grid;gap:6px';
+  const add=(t,fn,c)=>{const x=document.createElement('button');x.className='btn '+(c||'');x.textContent=t;x.onclick=()=>{map.closePopup();fn()};box.append(x)};
+  add('여기를 내 위치로',()=>{try{localStorage.setItem(SAVED,JSON.stringify(p))}catch{}st.near=[];setMe(p,0,true);setSort('dist');say('');draw(true);loadNear()},'go');
+  [['a','출발지로'],['b','도착지로']].forEach(([k,t])=>add(t,()=>{$('r'+k).value='지도에서 지정';st.pt[k]={text:'지도에서 지정',lat:p[0],lon:p[1],name:'지도에서 지정한 곳'};if($('rb').value.trim())findRoute();else say('도착지를 입력하거나 지도에서 지정해 주세요.')}));
+  L.popup({minWidth:150}).setLatLng(e.latlng).setContent(box).openOn(map)}
+function draw(fit){
+  const d=st.data;
+  if(!map&&window.L){map=L.map('map').setView([35.17,129.07],11);map.attributionControl.setPrefix(false);map.on('click',mapClick);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+  if(map){map.invalidateSize();layer.clearLayers()}
+  pins={};
+  if(!d){$('sum').innerHTML='';$('list').innerHTML='<li class="empty">보여 줄 가격이 없습니다.</li>';return}
+  const R=st.sort==='route'?st.route:null,all=new Map(d.stations.map(s=>[s.id,s]));
+  if(st.sort!=='price')(R?R.near:st.sort==='dist'?st.near:[]).forEach(s=>all.set(s.id,{...all.get(s.id),...s}));
+  let rows=[...all.values()].filter(s=>(st.sort==='route'||!$('gu').value||s.gu===$('gu').value)&&(!$('brand').value||s.brand===$('brand').value)).map(s=>({...s,km:dist(s)}));
+  if(st.sort==='route')rows=R?rows.filter(s=>s.lat!=null).map(s=>({...s,...along(s,R.line,R.cum)})).filter(s=>s.off<=+$('rw').value):[];
+  const by={price:(a,b)=>a.price-b.price,dist:(a,b)=>(a.km??1e9)-(b.km??1e9),at:(a,b)=>a.at-b.at};
+  rows.sort(by[st.sort==='route'?$('ro').value:st.sort]);
+  const close=st.sort==='dist'?rows.filter(s=>s.km!=null&&s.km<=5):[],pool=close.length?close:rows;
+  const min=pool.length?Math.min(...pool.map(s=>s.price)):null;
+  const label=R?'경로 주변 최저가':close.length?'내 위치 5km 안 최저가':($('gu').value||'부산')+' 최저가';
+  $('sum').innerHTML=(R?`<p class="full"><b>${esc(R.a.name.split(', ')[0])}</b> → <b>${esc(R.b.name.split(', ')[0])}</b> · ${R.km.toFixed(1)}km, 약 ${Math.round(R.min)}분(교통상황 제외)</p>`:'')+(pool.length?`<p class="full">${esc(label)}</p><div class="big">${won(min)}원</div>`+
+    (d.avg?`<p>부산 평균 ${won(d.avg)}원${d.avgDiff!=null?` (전일 대비 ${diff(d.avgDiff)})`:''}</p>${d.avg-min>=1?`<p class="full">50리터 넣으면 평균보다 ${won((d.avg-min)*50)}원 절약</p>`:''}`:''):'');
+  $('list').innerHTML=rows.map((s,i)=>`<li data-id="${esc(s.id)}"><span class="rank">${i+1}</span><div><button class="name">${esc(s.name)}</button><div class="meta">${esc(BRAND[s.brand]||s.brand)}${s.addr?' · '+esc(s.addr):''}</div><div class="meta">${s.off!=null?`출발 후 ${s.at.toFixed(1)}km, 경로에서 ${s.off<1?Math.round(s.off*1000)+'m':s.off.toFixed(1)+'km'} · `:s.km!=null?s.km.toFixed(1)+'km · ':''}<a href="https://map.naver.com/p/search/${encodeURIComponent((s.addr+' '+s.name).trim())}" target="_blank" rel="noopener">네이버 지도</a></div></div><div class="price">${won(s.price)}원<small>${s.diff!=null?diff(s.diff):''}</small></div></li>`).join('')||`<li class="empty">${st.sort==='route'&&!R?'도착지를 넣고 경로에서 찾기를 눌러 주세요.':'조건에 맞는 주유소가 없습니다.'}</li>`;
+  if(!map)return;
+  const pts=[];
+  [...rows].sort((a,b)=>b.price-a.price).forEach(s=>{if(s.lat==null)return;pts.push([s.lat,s.lon]);
+    pins[s.id]=L.marker([s.lat,s.lon],{title:s.name,zIndexOffset:(3000-s.price)*10,icon:L.divIcon({className:'pin'+(s.price===min?' best':''),html:won(s.price),iconSize:[50,25]})}).on('click',()=>pick(s.id,true)).addTo(layer)});
+  if(st.me)L.marker(st.me,{title:'내 위치',alt:'내 위치',zIndexOffset:50000,icon:L.divIcon({className:'me',html:'<svg viewBox="0 0 46 56"><use href="#mepin"/></svg>',iconSize:[46,56],iconAnchor:[23,55]})}).addTo(layer);
+  if(R){L.polyline(R.line,{color:'#1558b0',weight:5,opacity:.65,interactive:false}).addTo(layer);
+    [[R.a,'출발'],[R.b,'도착']].forEach(([p,t])=>L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(t,{permanent:true}).addTo(layer))}
+  const view=R?R.line:close.length?[st.me,...close.slice(0,8).map(s=>[s.lat,s.lon])]:pts;
+  if(fit&&view.length)map.fitBounds(view,{...pads(),maxZoom:15});
+  if(st.sel&&all.has(st.sel)&&!fit)pick(st.sel,false,true);else if(fit){st.sel=null;$('scroll').scrollTop=0}
+}
+function pick(id,scroll,keep){
+  st.sel=id;
+  document.querySelectorAll('#list li').forEach(li=>{const on=li.dataset.id===id;li.classList.toggle('on',on);if(on&&(scroll||phone()))$('scroll').scrollTop=li.offsetTop-$('list').offsetTop});
+  for(const k in pins){const e=pins[k].getElement();if(e)e.classList.toggle('on',k===id)}
+  if(keep)return;sheet(false);
+  if(pins[id]&&!scroll)map.fitBounds([pins[id].getLatLng(),pins[id].getLatLng()],{...pads(),maxZoom:Math.max(map.getZoom(),15)});
+}
+$('list').onclick=e=>{const li=e.target.closest('li[data-id]');if(li&&!e.target.closest('a'))pick(li.dataset.id)};
+$('fuel').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.fuel=b.dataset.f;st.near=[];if(st.route)st.route.near=[];press($('fuel'),b);getPrices()};
+$('gu').onchange=$('brand').onchange=()=>draw(true);
+$('reload').onclick=()=>getPrices(true);
+$('sort').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.s==='dist')return nearMe();
+  setSort('price');say('');draw(true)};
+$('locate').onclick=nearMe;
+$('rx').onclick=()=>{st.route=null;st.sel=null;$('ra').value=$('rb').value='';st.pt={};nearMe()};
+{const g=$('grip');let y=null,moved=false;
+  g.onpointerdown=e=>{y=e.clientY;moved=false;g.setPointerCapture(e.pointerId)};
+  g.onpointermove=e=>{if(y===null||Math.abs(e.clientY-y)<20)return;sheet(e.clientY<y);moved=true;y=e.clientY};
+  g.onpointerup=g.onpointercancel=()=>{y=null};
+  g.onclick=()=>{if(!moved)sheet(!$('sheet').classList.contains('open'));moved=false}}
+$('rform').onsubmit=e=>{e.preventDefault();findRoute()};
+$('rw').onchange=$('ro').onchange=()=>draw();
+$('kform').onsubmit=async e=>{e.preventDefault();$('kbtn').disabled=true;$('kerr').textContent='';
+  let r;try{r=await(await fetch('/api/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:$('key').value})})).json()}catch{r={error:'앱이 꺼져 있습니다. 다시 켜 주세요.'}}
+  $('kbtn').disabled=false;if(r.error)$('kerr').textContent=r.error;else{$('key').value='';await getPrices();nearMe()}};
+setInterval(()=>{if($('setup').hidden)getPrices()},30*60*1000);
+getPrices().then(()=>{if(st.sort==='dist'&&$('setup').hidden)nearMe()});
+</script>
+</body>
+</html>
