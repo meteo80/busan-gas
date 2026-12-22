@@ -1,0 +1,24 @@
+name: 장소 목록 만들기
+# 검색용 장소·길 이름 목록을 새로 만들 때만 직접 실행한다.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq osmium-tool
+          pip install --break-system-packages osmium
+          curl -fsSL -o "$RUNNER_TEMP/kr.pbf" https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+          osmium extract -b 128.72,34.93,129.35,35.45 -s smart -S types=multipolygon,boundary -o "$RUNNER_TEMP/busan.osm.pbf" "$RUNNER_TEMP/kr.pbf"
+          python3 places.py "$RUNNER_TEMP/busan.osm.pbf"
+          ls -l site/places.json
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/places.json
+          git diff --cached --quiet || { git commit -m "장소 목록 갱신"; git pull --rebase; git push; }
