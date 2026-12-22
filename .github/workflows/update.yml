@@ -44,7 +44,7 @@ jobs:
           git pull --rebase && git push
       - name: 화면 버전 표시
         run: |
-          V=$(cat site/index.html site/sw.js site/manifest.webmanifest site/icons/* | sha256sum | cut -c1-8)
+          V=$(cat site/index.html site/sw.js site/places.json site/manifest.webmanifest site/icons/* | sha256sum | cut -c1-8)
           sed -i "s/__VER__/$V/" site/index.html site/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:

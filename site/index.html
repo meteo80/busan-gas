@@ -57,6 +57,14 @@ h1{display:none}
 #rform input{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px;background:#f7f9f8}
 .opts{display:flex;gap:6px;margin-top:7px}
 .opts select{flex:1;min-width:0}
+#rform{position:relative}
+#sug{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;max-height:min(300px,46vh);overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(20,40,36,.28)}
+#sug [role=option]{padding:9px 12px;min-height:46px;border-bottom:1px solid var(--line);cursor:pointer}
+#sug [role=option]:last-child{border-bottom:0}
+#sug [aria-selected=true],#sug [role=option]:hover{background:var(--keysoft)}
+#sug b{display:block;line-height:1.3}
+#sug small,#sug .note{color:var(--sub);font-size:13px}
+#sug .note{padding:9px 12px}
 .btn,select{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 11px;min-height:40px}
 .btn:hover{border-color:var(--key)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -137,9 +145,10 @@ footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--su
         <button class="btn go" id="inst" type="button" data-act="install" hidden>앱 설치</button>
         <button class="btn" id="locate" type="button" aria-label="내 위치로" title="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
       <form id="rform">
-        <input id="ra" aria-label="출발지" placeholder="출발: 내 위치" enterkeyhint="next">
-        <input id="rb" aria-label="도착지" placeholder="도착지 입력" enterkeyhint="search">
+        <input id="ra" aria-label="출발지" placeholder="출발: 내 위치" enterkeyhint="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug">
+        <input id="rb" aria-label="도착지" placeholder="도착지 입력" enterkeyhint="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug">
         <button class="btn go" id="rgo">찾기</button>
+        <div id="sug" role="listbox" aria-label="장소 후보" hidden></div>
       </form>
       <div class="opts" id="ropts" hidden>
         <select id="rw" aria-label="경로에서 떨어진 거리"><option value="0.5">500m 안</option><option value="1" selected>1km 안</option><option value="2">2km 안</option></select>
@@ -160,7 +169,7 @@ footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--su
     <div id="sum"></div>
     <div id="scroll"><ol id="list"></ol>
       <footer><div id="instbox"></div><span id="when"></span> <button class="btn" id="reload" type="button">가격 새로고침</button>
-      <p>자료: 한국석유공사 오피넷. 가격순은 구·군마다 싼 순서로 최대 20곳, 가까운순은 내 위치 5km 안의 주유소까지 나옵니다. 장소 검색과 길찾기는 OpenStreetMap 자료를 씁니다. 실제 가격은 주유소에서 확인해 주세요.</p></footer></div>
+      <p>자료: 한국석유공사 오피넷. 가격순은 구·군마다 싼 순서로 최대 20곳, 가까운순은 내 위치 5km 안의 주유소까지 나옵니다. 장소 검색(Nominatim)과 길찾기(OSRM)는 OpenStreetMap 자료를 씁니다. 실제 가격은 주유소에서 확인해 주세요.</p></footer></div>
   </div>
   <div id="setup" hidden><section>
     <h2>오피넷 인증키를 한 번만 넣어 주세요</h2>
@@ -175,7 +184,7 @@ footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--su
 <script>
 const $=id=>document.getElementById(id);
 const BRAND={SKE:'SK에너지',GSC:'GS칼텍스',HDO:'HD현대오일뱅크',SOL:'S-OIL',RTE:'자영알뜰',RTO:'자영알뜰',RTX:'고속도로알뜰',NHO:'농협알뜰',ETC:'자가상표',E1G:'E1',SKG:'SK가스'};
-const st={fuel:'B027',sort:'dist',data:null,me:null,acc:0,addr:null,near:[],warn:'',route:null,pt:{},sel:null,req:0};
+const st={fuel:'B027',sort:'dist',data:null,me:null,acc:0,addr:null,near:[],fixed:0,warn:'',route:null,pt:{},sel:null,req:0};
 let map,layer,pins={};
 const won=n=>Math.round(n).toLocaleString('ko-KR');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -189,10 +198,66 @@ function dist(s){return !st.me||s.lat==null?null:km([s.lat,s.lon],st.me)}
 const LOCAL=['localhost','127.0.0.1'].includes(location.hostname); // PC 앱인지, 인터넷 사이트인지
 async function web(url,what){try{const r=await fetch(url);if(!r.ok)throw 0;return await r.json()}catch{throw Error(what+' 서비스에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')}}
 const OSM='https://nominatim.openstreetmap.org/';
-async function findPlace(t){
-  const r=await web(OSM+'search?'+new URLSearchParams({q:t,format:'jsonv2',limit:1,countrycodes:'kr','accept-language':'ko',viewbox:'128.7,35.4,129.35,34.95'}),'장소 검색');
-  if(!r.length)throw Error(`'${t}'을(를) 찾지 못했습니다. 도로명주소나 역 이름으로 넣거나, 지도를 눌러 지정해 주세요.`);
-  return{lat:+r[0].lat,lon:+r[0].lon,name:r[0].display_name}}
+/* 장소 검색: 앱에 든 부산·주변 목록(places.json, OpenStreetMap)에서 먼저 찾고, 없을 때만 찾기를 누른 순간 Nominatim에 묻는다 (입력 중 자동 검색은 금지된 서비스) */
+const GU=/^(부산진구|중구|서구|동구|영도구|동래구|남구|북구|해운대구|사하구|강서구|금정구|연제구|수영구|사상구|기장군)$/;
+// 줄임말도 같은 글자가 되게: 동아대학교 병원 = 동아대병원, 김해국제공항 = 김해공항
+const flat=t=>String(t||'').toLowerCase().replace(/\(주\)|㈜|주식회사/g,'').replace(/[\s().,·-]/g,'').replace(/대학교/g,'대').replace(/국제공항/g,'공항').replace(/외국어대/g,'외대').replace(/교육대/g,'교대').replace(/로터리|사거리|네거리/g,'교차로');
+let bookP;
+function book(){return bookP||(bookP=fetch('places.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+  d.items=[...d.places.map(([name,lat,lon,w,a,road])=>({name,lat,lon,w,area:d.areas[a],road,f:flat(name)})),...d.roads.map(([name,lat,lon,a])=>({name,lat,lon,w:0,area:d.areas[a],road:'',isRoad:true,f:flat(name)}))];return d}).catch(()=>{bookP=null;return null}))}
+const apart=(a,b)=>km([a.lat,a.lon],[b.lat,b.lon]);
+function parseQuery(t){
+  let q=t.replace(/\(.*?\)|\(.*$/g,' ').replace(/[ㄱ-ㅎㅏ-ㅣ]+/g,'').replace(/,.*$/,'').replace(/\s+/g,' ').trim().replace(/^부산(광역시|시)?\s+(?=\S)/,'');
+  q=q.replace(/(로|길)\s+(\d+번[가-힣]*길)/g,'$1$2').replace(/(로|길|동|리|가)(\d+(?:-\d+)?)(번지|번)?$/,'$1 $2').replace(/( \d+(?:-\d+)?)(번지|번)$/,'$1');
+  const a=q.match(/^(?:(.*) )?(\S*[가-힣\d](?:로|길)) (?:지하 ?)?(\d+(?:-\d+)?)(?: .*)?$/),b=!a&&q.match(/^(?:(.*) )?(\S*[가-힣](?:\d가|동|리|가)) (?:산 ?)?(\d+(?:-\d+)?)(?: .*)?$/),m=a||b;
+  const words=m?(m[1]||'').split(' ').filter(Boolean):[];
+  return{q,road:a&&{name:a[2],no:a[3]},lot:b&&{name:b[2],no:b[3]},gu:words.filter(w=>GU.test(w)),out:words.filter(w=>!GU.test(w)&&!(a&&/[동읍면리]$/.test(w)))}}
+async function nomi(q){return(await web(OSM+'search?'+new URLSearchParams({q,format:'jsonv2',addressdetails:1,limit:8,countrycodes:'kr','accept-language':'ko',viewbox:'128.7,35.4,129.35,34.95'}),'장소 검색')).map(r=>{const a=r.address||{};
+  return{lat:+r.lat,lon:+r.lon,name:r.name||[a.road,a.house_number].filter(Boolean).join(' ')||r.display_name.split(', ')[0],street:a.road||'',no:a.house_number||'',sub:[...new Set([a.city||a.province||a.state,a.borough||a.city_district||a.county,a.suburb||a.quarter||a.town])].filter(Boolean).join(' ')}})}
+const allStations=()=>st.data?[...new Map([...st.data.stations,...(st.data.extra||[])].map(s=>[s.id,s])).values()].filter(s=>s.lat!=null):[];
+function close1(a,b){ // 글자 하나만 다른지 (오타)
+  if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;
+  return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i)}
+const oneSpot=l=>l.length>0&&l.every(x=>apart(x,l[0])<1);
+async function search(t,full){
+  const P=parseQuery(t);if(flat(P.q).length<2)return{list:[],sure:false};
+  const D=await book(),items=D?D.items:[];if(!D&&!full)throw Error('장소 목록을 받지 못했습니다.');
+  const c=st.me||[35.17,129.07],away=x=>km([x.lat,x.lon],c);
+  // '연제구'처럼 앞에 붙인 지역 이름이 맞는 것만. 구 이름이 맞는 게 없으면 구는 무시한다
+  const inArea=l=>{l=l.filter(x=>P.out.every(w=>flat(x.area).includes(flat(w))));const g=l.filter(x=>P.gu.every(w=>x.area.includes(w)));return g.length?g:l};
+  const areaAt=(lat,lon)=>{let b=null,m=.6;for(const x of items){if(Math.abs(x.lat-lat)>.006)continue;const d=km([x.lat,x.lon],[lat,lon]);if(d<m){m=d;b=x}}return b?b.area:''};
+  const view=x=>({lat:x.lat,lon:x.lon,name:x.name,sub:[x.area,x.road].filter(Boolean).join(' ')});
+  if(P.lot){ // 지번 자료는 없다. 그대로 찾으면 같은 번호의 다른 길이 나오므로 동까지만 찾고 그렇게 알린다
+    let l=inArea(items.filter(x=>x.w===3&&x.name===P.lot.name)).map(view);
+    if(!l.length&&full)l=(await nomi([...P.out,...P.gu,P.lot.name].join(' '))).filter(x=>x.name===P.lot.name);
+    return{list:l.slice(0,3).map(x=>({...x,near:`${x.sub} · ${P.lot.no}번지는 찾지 못해 동네 가운데로 잡습니다`})),sure:false}}
+  if(P.road){
+    const{name,no}=P.road,label=name+' '+no,nums=D&&Object.hasOwn(D.numbers,name)?D.numbers[name]:[];
+    let l=inArea(nums.filter(x=>x[0]===no).map(([,lat,lon])=>({lat,lon,name:label,area:areaAt(lat,lon)}))).map(view);
+    if(!l.length&&full)l=(await nomi([...P.out,...P.gu,label].join(' ')).catch(()=>[])).filter(x=>flat(x.street)===flat(name)&&x.no.replace(/^\D+/,'')===no).map(x=>({...x,name:label}));
+    if(l.length)return{list:l.slice(0,5),sure:oneSpot(l)};
+    // 그 번호가 없으면 같은 길에서 번호가 가까운 곳, 그것도 없으면 길 가운데
+    const n=parseInt(no),known=[...nums.map(([k,lat,lon])=>({k,lat,lon})),...allStations().map(s=>{const m=(s.addr||'').match(/(\S+(?:로|길)) ?(\d+)/);return m&&m[1]===name?{k:m[2],lat:s.lat,lon:s.lon}:null}).filter(Boolean)]
+      .map(x=>({...x,name:label,area:areaAt(x.lat,x.lon),d:Math.abs(parseInt(x.k)-n)})).filter(x=>x.d<=60).sort((a,b)=>a.d-b.d);
+    const k=inArea(known)[0];if(k)return{sure:false,list:[{...view(k),near:`${k.area} · 이 번호가 없어 가까운 ${name} ${k.k}(으)로 잡습니다`}]};
+    const mid=inArea(items.filter(x=>x.isRoad&&x.name===name)),br=name.match(/^(.+(?:로|길))(\d+)번[가-힣]*길$/);
+    // 'OO로206번길'은 OO로 206번 옆에서 갈라지는 길이다
+    if(!mid.length&&br){const r=await search([...P.out,...P.gu,br[1],br[2]].join(' '),false);return{sure:false,list:r.list.map(x=>({...x,name:label,near:`${x.sub} · 이 길은 목록에 없어 갈라지는 곳(${br[1]} ${br[2]}) 근처로 잡습니다`}))}}
+    return{sure:false,list:mid.slice(0,3).map(x=>({...view(x),near:`${x.area} · ${no}번은 찾지 못해 길 가운데로 잡습니다`}))}}
+  const f=flat(P.q),words=P.q.split(' ').map(flat).filter(Boolean),own=allStations().map(s=>({lat:s.lat,lon:s.lon,name:s.name,area:s.addr||'',road:'',w:1,f:flat(s.name)}));
+  const good=[];
+  for(const x of [...items,...own]){
+    const p=x.f===f||x.w===4&&x.f===f+'역'?100:x.f.startsWith(f)?70:x.f.includes(f)?50:words.length>1&&words.every(w=>(x.f+' '+flat(x.area)+' '+flat(x.road)).includes(w))?35:0;
+    if(p)good.push({x,p,s:p+x.w*4-Math.min(x.f.length,20)*.4-Math.min(away(x),30)*.15})}
+  good.sort((a,b)=>b.s-a.s);
+  const list=[];for(const g of good){if(list.length>=8)break;if(!list.some(o=>o.f===g.x.f&&apart(o,g.x)<1.5))list.push(g.x)}
+  const same=good.filter(g=>g.p===100).map(g=>g.x);
+  if(full&&list.length&&!same.length){ // 이름이 똑같은 곳이 없으면 바깥 서비스 결과 중 똑같은 것을 앞에 보탠다
+    const l=(await nomi(P.q).catch(()=>[])).filter(x=>flat(x.name)===f);if(l.length)return{list:[...l,...list.map(view)].slice(0,8),sure:oneSpot(l)}}
+  if(list.length){return{list:list.map(view),sure:oneSpot(same)||list.length===1}}
+  if(full){const l=await nomi(t);if(l.length)return{list:l.slice(0,5),sure:l.length===1||flat(l[0].name)===f&&oneSpot(l.filter(x=>flat(x.name)===f))}}
+  const typo=f.length<3?[]:items.filter(x=>close1(x.f,f)||x.w===4&&close1(x.f.slice(0,-1),f)).sort((a,b)=>b.w-a.w||away(a)-away(b)).slice(0,5).map(view);
+  return{list:typo,sure:false,guess:typo.length>0}}
 async function findAddress(p){
   const a=(await web(OSM+'reverse?'+new URLSearchParams({lat:p[0].toFixed(4),lon:p[1].toFixed(4),format:'jsonv2',zoom:18,'accept-language':'ko'}),'주소 확인')).address||{};
   const city=(a.city||a.province||a.state||'').replace(/특별자치시|특별자치도|광역시|특별시/,'');
@@ -231,9 +296,9 @@ async function getPrices(force){
 const SAVED='myPlace';
 function saved(){try{const p=JSON.parse(localStorage.getItem(SAVED));return Array.isArray(p)&&p.length===2?p:null}catch{return null}}
 function locate(){return new Promise(res=>{
-  const fail=m=>{const p=saved();if(p){setMe(p,0,true);res('')}else res(m)};
+  const n=st.fixed,fail=m=>{const p=n===st.fixed&&saved();if(p){setMe(p,0,true);res('')}else res(m)};
   if(!navigator.geolocation)return fail('이 브라우저는 위치 확인을 지원하지 않습니다.');
-  navigator.geolocation.getCurrentPosition(p=>{setMe([p.coords.latitude,p.coords.longitude],p.coords.accuracy,false);res('')},
+  navigator.geolocation.getCurrentPosition(p=>{if(n===st.fixed)setMe([p.coords.latitude,p.coords.longitude],p.coords.accuracy,false);res('')},
     e=>fail(e.code===1?'위치 사용이 꺼져 있습니다.':'현재 위치를 확인하지 못했습니다.'),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})})}
 async function setMe(p,acc,manual){
   const same=st.me&&km(st.me,p)<.03;st.me=p;st.acc=acc;st.manual=manual;
@@ -242,7 +307,7 @@ async function setMe(p,acc,manual){
   let a;try{a=await findAddress(p)}catch{a={main:'',road:''}}
   if(st.me!==p)return;
   st.addr=a;$('addr').textContent=a.main||'주소를 확인하지 못했습니다';
-  $('road').textContent=[a.road,st.manual?'지도에서 지정한 위치':st.acc>1000?`최대 ${Math.round(st.acc/1000)}km 오차 가능`:''].filter(Boolean).join(' · ')}
+  $('road').textContent=[a.road,st.manual?'직접 지정한 위치':st.acc>1000?`최대 ${Math.round(st.acc/1000)}km 오차 가능`:''].filter(Boolean).join(' · ')}
 async function nearMe(){
   setSort('dist');
   const e=await locate();if(st.sort!=='dist')return;
@@ -261,25 +326,65 @@ async function loadNear(){ // 내 위치 5km 안, 또는 경로를 따라 8km마
   catch(e){if(f===st.fuel&&mode===st.sort)say(e.message+' 구·군별 최저가 주유소만 보여 드립니다.')}}
 function setSort(s){st.sort=s;$('sort').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));$('ropts').hidden=s!=='route';$('gu').hidden=s==='route'}
 async function findRoute(){
-  $('rgo').disabled=true;say('경로를 찾는 중입니다.');
+  $('rgo').disabled=true;hideSug();say($('rb').value.trim()?'경로를 찾는 중입니다.':'장소를 찾는 중입니다.');
   try{
     const pt=async k=>{const el=$('r'+k),t=el.value.trim(),p=st.pt[k];
       if(p&&p.text===t)return p;
-      if(t){const r=await findPlace(t);return st.pt[k]={text:t,...r}}
+      if(t){const r=await search(t,true);
+        if(!r.list.length)throw Error(`'${t}'을(를) 찾지 못했습니다. 도로명주소나 가까운 역·건물 이름으로 넣거나, 지도를 눌러 지정해 주세요.`);
+        if(r.sure)return remember(k,r.list[0]);
+        el.focus();showSug(k,r.list,r.guess?'정확히 맞는 곳이 없습니다. 비슷한 곳입니다.':'');throw Error((k==='a'?'출발지':'도착지')+'를 목록에서 골라 주세요.')}
       if(k==='b')throw Error('도착지를 넣어 주세요.');
       const e=await locate();if(!st.me)throw Error(e+' 출발지를 직접 넣어 주세요.');
       return{lat:st.me[0],lon:st.me[1],name:'내 위치'}};
-    const a=await pt('a'),b=await pt('b'),r=await getRoute(a,b);
+    const a=await pt('a');if(!$('rb').value.trim()&&$('ra').value.trim())return around(a);
+    const b=await pt('b'),r=await getRoute(a,b);
     const cum=[0];for(let i=1;i<r.line.length;i++)cum.push(cum[i-1]+km(r.line[i-1],r.line[i]));
     const points=[r.line[0]];let last=0;cum.forEach((c,i)=>{if(c-last>=8||i===cum.length-1){points.push(r.line[i]);last=c}});
     st.route={...r,cum,points,a,b,near:[]};st.sel=null;setSort('route');say('');sheet(false);document.activeElement.blur();draw(true);await loadNear();
   }catch(e){say(e.message)}finally{$('rgo').disabled=false}}
+// 출발지만 넣으면 그 주변 주유소를 가까운순으로
+function around(p){st.fixed++;st.route=null;st.near=[];st.sel=null;setMe([p.lat,p.lon],0,true);setSort('dist');sheet(false);document.activeElement.blur();say(`${p.name} 근처 주유소입니다. 가는 길 주유소는 도착지도 넣어 주세요.`);draw(true);loadNear()}
+const RECENT='recentPlaces';let sug={k:null,list:[],i:-1},sugT,sugN=0;
+function recent(){try{const r=JSON.parse(localStorage.getItem(RECENT));return Array.isArray(r)?r.filter(x=>x&&x.name&&isFinite(x.lat)&&isFinite(x.lon)):[]}catch{return[]}}
+function remember(k,x){
+  const p={name:x.name,sub:x.sub||'',lat:x.lat,lon:x.lon};$('r'+k).value=p.name;
+  try{localStorage.setItem(RECENT,JSON.stringify([p,...recent().filter(r=>r.name!==p.name||r.sub!==p.sub)].slice(0,6)))}catch{}
+  return st.pt[k]={text:p.name,...p}}
+function hideSug(){clearTimeout(sugT);sugN++;sug={k:null,list:[],i:-1};$('sug').hidden=true;['ra','rb'].forEach(i=>{$(i).setAttribute('aria-expanded',false);$(i).removeAttribute('aria-activedescendant')})}
+function showSug(k,list,note){
+  clearTimeout(sugT);sugN++;sug={k,list,i:-1};
+  $('sug').innerHTML=(note?`<div class="note">${esc(note)}</div>`:'')+list.map((x,i)=>{const d=st.me&&x.lat!=null?km([x.lat,x.lon],st.me):null;
+    return`<div role="option" id="sg${i}" data-i="${i}" aria-selected="false"><b>${esc(x.name)}</b><small>${esc([x.near||x.sub,d!=null?(d<1?Math.round(d*1000)+'m':d.toFixed(1)+'km'):''].filter(Boolean).join(' · '))}</small></div>`}).join('');
+  $('sug').hidden=!list.length&&!note;$('sug').scrollTop=0;$('r'+k).setAttribute('aria-expanded',!$('sug').hidden);$(k==='a'?'rb':'ra').setAttribute('aria-expanded',false)}
+function showRecent(k){const r=recent(),l=[...(k==='a'?[{name:'내 위치',sub:'지금 있는 곳에서 출발',act:'me'}]:[]),...r,...(r.length?[{name:'최근 검색 지우기',act:'clear'}]:[])];
+  if(l.length)showSug(k,l,r.length?'최근 검색':'');else hideSug()}
+function choose(i){
+  const{k,list}=sug,x=list[i];if(!x)return;hideSug();
+  if(x.act==='clear'){try{localStorage.removeItem(RECENT)}catch{}return showRecent(k)}
+  if(x.act==='me'){$('ra').value='';delete st.pt.a;if($('rb').value.trim())findRoute();else{$('ra').blur();nearMe()}return}
+  remember(k,x);findRoute()}
+['a','b'].forEach(k=>{const el=$('r'+k);
+  el.onfocus=()=>{book();el.select();if(sug.k!==k){if(!el.value.trim())showRecent(k);else hideSug()}};
+  el.onclick=()=>{if(!el.value.trim()&&$('sug').hidden)showRecent(k)};
+  el.oninput=()=>{clearTimeout(sugT);const n=++sugN,t=el.value.trim();if(!t)return showRecent(k);
+    sugT=setTimeout(async()=>{try{const r=await search(t,false);if(n!==sugN||el.value.trim()!==t||document.activeElement!==el)return;
+        showSug(k,r.list,r.list.length?(r.guess?'비슷한 이름':''):t.length>1?'후보가 없습니다. 찾기를 누르면 더 넓게 찾습니다.':'')}catch{if(n===sugN)hideSug()}},120)};
+  el.onblur=()=>setTimeout(()=>{if(document.activeElement!==el&&sug.k===k)hideSug()},150);
+  el.onkeydown=e=>{if(e.isComposing||$('sug').hidden)return;
+    if(e.key==='Escape')return hideSug();
+    if(e.key==='Enter'&&sug.i>=0){e.preventDefault();return choose(sug.i)}
+    const d=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0,n=sug.list.length;if(!d||!n)return;e.preventDefault();
+    sug.i=sug.i<0&&d<0?n-1:(sug.i+d+n)%n;
+    $('sug').querySelectorAll('[role=option]').forEach((o,i)=>{o.setAttribute('aria-selected',i===sug.i);if(i===sug.i)o.scrollIntoView({block:'nearest'})});el.setAttribute('aria-activedescendant','sg'+sug.i)}});
+$('sug').onmousedown=e=>e.preventDefault(); // 누르는 동안 입력 칸이 포커스를 잃지 않게
+$('sug').onclick=e=>{const o=e.target.closest('[data-i]');if(o)choose(+o.dataset.i)};
 function options(el,all,rows){const v=el.value;el.innerHTML=`<option value="">${all}</option>`+rows.map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');el.value=rows.some(r=>r[0]===v)?v:''}
 
 function mapClick(e){
   const box=document.createElement('div'),p=[e.latlng.lat,e.latlng.lng];box.style.cssText='display:grid;gap:6px';
   const add=(t,fn,c)=>{const x=document.createElement('button');x.className='btn '+(c||'');x.textContent=t;x.onclick=()=>{map.closePopup();fn()};box.append(x)};
-  add('여기를 내 위치로',()=>{try{localStorage.setItem(SAVED,JSON.stringify(p))}catch{}st.near=[];setMe(p,0,true);setSort('dist');say('');draw(true);loadNear()},'go');
+  add('여기를 내 위치로',()=>{try{localStorage.setItem(SAVED,JSON.stringify(p))}catch{}st.fixed++;st.near=[];setMe(p,0,true);setSort('dist');say('');draw(true);loadNear()},'go');
   [['a','출발지로'],['b','도착지로']].forEach(([k,t])=>add(t,()=>{$('r'+k).value='지도에서 지정';st.pt[k]={text:'지도에서 지정',lat:p[0],lon:p[1],name:'지도에서 지정한 곳'};if($('rb').value.trim())findRoute();else say('도착지를 입력하거나 지도에서 지정해 주세요.')}));
   L.popup({minWidth:150}).setLatLng(e.latlng).setContent(box).openOn(map)}
 function draw(fit){

@@ -12,6 +12,14 @@ MAIN = {"hospital", "university", "aerodrome", "borough", "city", "county", "tow
 places, roads, numbers, bounds = [], defaultdict(list), defaultdict(dict), []
 
 
+# 원자료에 한글 이름이 없거나, 흔히 부르는 이름이 달라 빠지는 곳
+EXTRA = [
+    ("부산대학교", 35.23435, 129.07841), ("태종대", 35.05851, 129.08769), ("덕천교차로", 35.21011, 129.00539),
+    ("부산본부세관", 35.10484, 129.03855), ("부산세관", 35.10484, 129.03855), ("사하구청", 35.10298, 128.97504),
+]
+SAME = {"노포터미널": "부산종합버스터미널", "서부터미널": "부산서부시외버스터미널", "사상터미널": "부산서부시외버스터미널"}
+
+
 def ko(tags):
     n = tags.get("name:ko") or tags.get("name") or ""
     n = re.sub(r"\s*\([^가-힣]*\)", "", n).strip()
@@ -32,7 +40,7 @@ class Read(osmium.SimpleHandler):
     def add(self, t, lat, lon):
         if not (BOX[0] <= lon <= BOX[2] and BOX[1] <= lat <= BOX[3]):
             return
-        st, no = t.get("addr:street"), t.get("addr:housenumber")
+        st, no = re.sub(r"\s*\(.*?\)", "", t.get("addr:street") or ""), t.get("addr:housenumber")
         if st and no and re.fullmatch(r"(지하 ?)?\d+(-\d+)?", no):
             numbers[st.strip()].setdefault((round(lat, 1), round(lon, 1), re.sub(r"\D*(\d.*)", r"\1", no)), (lat, lon))
         n = ko(t)
@@ -98,6 +106,8 @@ def area_of(lat, lon):
 
 def main():
     Read().apply_file(sys.argv[1], locations=True)
+    places.extend((n, lat, lon, 3, None, None) for n, lat, lon in EXTRA)
+    places.extend((a, *p[1:]) for a, b in SAME.items() for p in places[:] if p[0] == b)
     areas, index = [], {}
 
     def aid(lat, lon):

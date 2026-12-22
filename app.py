@@ -318,6 +318,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/":
             with open(os.path.join(HERE, "site", "index.html"), "rb") as f:
                 self.reply(f.read(), "text/html; charset=utf-8")
+        elif u.path == "/places.json":
+            with open(os.path.join(HERE, "site", "places.json"), "rb") as f:
+                self.reply(f.read(), "application/json; charset=utf-8")
         elif u.path == "/api/prices" and q.get("fuel") in FUELS:
             if not get_key():
                 self.reply({"needKey": True})
