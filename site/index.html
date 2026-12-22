@@ -308,7 +308,7 @@ function draw(fit){
   if(R){L.polyline(R.line,{color:'#1558b0',weight:5,opacity:.65,interactive:false}).addTo(layer);
     [[R.a,'출발'],[R.b,'도착']].forEach(([p,t])=>L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#c62828',fillOpacity:1}).bindTooltip(t,{permanent:true}).addTo(layer))}
   const view=R?R.line:close.length?[st.me,...close.slice(0,8).map(s=>[s.lat,s.lon])]:pts;
-  if(fit&&view.length)map.fitBounds(view,{...pads(),maxZoom:15});
+  if(fit&&view.length)map.fitBounds(view,{...pads(),maxZoom:15,animate:false});
   if(st.sel&&all.has(st.sel)&&!fit)pick(st.sel,false,true);else if(fit){st.sel=null;$('scroll').scrollTop=0}
 }
 function pick(id,scroll,keep){
