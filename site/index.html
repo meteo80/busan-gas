@@ -7,8 +7,9 @@
 <title>부산 주유소 최저가</title>
 <meta name="description" content="내 위치와 가는 길에서 가장 싼 부산 주유소 찾기">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="부산 주유소">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#eef1f0;--card:#fff;--ink:#17211f;--sub:#5d6b68;--line:#d8dfdd;--key:#00695c;--keysoft:#dcefeb;--me:#e8442e;--up:#c62828;--down:#1558b0;--sh:0 2px 12px rgba(20,40,36,.2)}
@@ -30,6 +31,28 @@ h1{display:none}
 .here div{flex:1;min-width:0}
 #addr{font-size:20px;font-weight:700;line-height:1.25;word-break:keep-all}
 #road{font-size:13px;color:var(--sub)}
+.here .btn{flex:none;padding-inline:10px}
+.here #locate svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.instbox{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;background:#f7f9f8;color:var(--ink)}
+.instbox img{width:42px;height:42px;border-radius:11px}
+.instbox .tx{flex:1;min-width:0;line-height:1.35}
+.instbox b{display:block;font-size:15px}
+.dlg-bg{position:fixed;inset:0;background:rgba(5,20,24,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.dlg{background:var(--card);width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.dlg-bg{align-items:center}.dlg{border-radius:20px}}
+.ig-hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.ig-hd img{width:44px;height:44px;border-radius:12px}
+.ig-hd h2{margin:0 auto 0 0;font-size:20px}
+.ig-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:20px;color:var(--sub)}
+.ig-st{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:14px;background:#f7f9f8;border:1px solid var(--line);margin-bottom:8px;word-break:keep-all}
+.ig-st .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--key);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.ig-st small{display:block;font-size:12.5px;color:var(--sub)}
+.ig-st svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:var(--key);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ig-btns{display:flex;gap:8px;margin-top:14px}
+.ig-btns .btn{flex:1;min-height:50px;display:grid;place-items:center;text-decoration:none;white-space:nowrap}
+.ig-btns .go{flex:1.6}
+.ig-note{margin:10px 2px 0;color:var(--sub);font-size:13px;word-break:keep-all}
+#toast{position:fixed;z-index:30;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;text-align:center;word-break:keep-all}
 #rform{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:9px}
 #rform input{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px;background:#f7f9f8}
 .opts{display:flex;gap:6px;margin-top:7px}
@@ -111,7 +134,8 @@ footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--su
       <h1>부산 주유소 최저가</h1>
       <div class="here"><svg viewBox="0 0 46 56" aria-hidden="true"><use href="#mepin"/></svg>
         <div><div id="addr">현재 위치 확인 중</div><div id="road"></div></div>
-        <button class="btn" id="locate" type="button">내 위치</button></div>
+        <button class="btn go" id="inst" type="button" data-act="install" hidden>앱 설치</button>
+        <button class="btn" id="locate" type="button" aria-label="내 위치로" title="내 위치로"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
       <form id="rform">
         <input id="ra" aria-label="출발지" placeholder="출발: 내 위치" enterkeyhint="next">
         <input id="rb" aria-label="도착지" placeholder="도착지 입력" enterkeyhint="search">
@@ -135,7 +159,7 @@ footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--su
     <button id="grip" aria-label="목록 펼치기" aria-expanded="false"></button>
     <div id="sum"></div>
     <div id="scroll"><ol id="list"></ol>
-      <footer><span id="when"></span> <button class="btn" id="reload" type="button">가격 새로고침</button>
+      <footer><div id="instbox"></div><span id="when"></span> <button class="btn" id="reload" type="button">가격 새로고침</button>
       <p>자료: 한국석유공사 오피넷. 가격순은 구·군마다 싼 순서로 최대 20곳, 가까운순은 내 위치 5km 안의 주유소까지 나옵니다. 장소 검색과 길찾기는 OpenStreetMap 자료를 씁니다. 실제 가격은 주유소에서 확인해 주세요.</p></footer></div>
   </div>
   <div id="setup" hidden><section>
@@ -145,6 +169,7 @@ footer{padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:var(--su
     <form id="kform"><input id="key" type="password" autocomplete="off" aria-label="인증키" placeholder="인증키" required><button class="btn go" id="kbtn">저장</button></form>
     <p id="kerr" role="alert"></p></section></div>
 </div>
+<div id="toast" role="status" hidden></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mepin" viewBox="0 0 46 56"><path d="M23 55C19 47 3 37 3 22a20 20 0 0 1 40 0c0 15-16 25-20 33z" fill="#e8442e" stroke="#fff" stroke-width="2.5"/><circle cx="23" cy="22" r="14.5" fill="#fff"/><path d="M14.5 23.5l2.2-6a2.6 2.6 0 0 1 2.5-1.7h7.6a2.6 2.6 0 0 1 2.5 1.7l2.2 6v5.3a1 1 0 0 1-1 1h-1.7a1 1 0 0 1-1-1v-1.2h-9.6v1.2a1 1 0 0 1-1 1h-1.7a1 1 0 0 1-1-1z" fill="#e8442e"/><path d="M17.8 21.8l1.3-3.5h7.8l1.3 3.5z" fill="#fff"/><circle cx="18" cy="25" r="1.4" fill="#fff"/><circle cx="28" cy="25" r="1.4" fill="#fff"/></symbol></svg>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -313,6 +338,61 @@ $('kform').onsubmit=async e=>{e.preventDefault();$('kbtn').disabled=true;$('kerr
   let r;try{r=await(await fetch('/api/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:$('key').value})})).json()}catch{r={error:'앱이 꺼져 있습니다. 다시 켜 주세요.'}}
   $('kbtn').disabled=false;if(r.error)$('kerr').textContent=r.error;else{$('key').value='';await getPrices();nearMe()}};
 setInterval(()=>{if($('setup').hidden)getPrices()},30*60*1000);
+/* 앱 설치: 설치 창이 준비됐으면(크롬 등) 버튼 한 번에, 아니면 휴대폰·브라우저에 맞는 방법 창 (발리 여행 앱과 같은 흐름)
+   '크롬으로 열기'·'사파리로 열기'는 ?install=1 로 넘어가 방법 창을 바로 연다. */
+const APP_VER='__VER__',APP='부산 주유소',UA=navigator.userAgent;
+const IS_IOS=/iPad|iPhone|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),IS_ANDROID=/Android/i.test(UA);
+const IN_APP=/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|; wv\)/i.test(UA);
+const IOS_SAFARI=IS_IOS&&/Safari/i.test(UA)&&!/CriOS|FxiOS|EdgiOS/i.test(UA)&&!IN_APP;
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const phoneLike=()=>IS_IOS||IS_ANDROID||matchMedia('(pointer: coarse)').matches;
+const WANT_INSTALL=/[?&]install\b/.test(location.search);
+let instEv=null,toastT;
+function toast(t){clearTimeout(toastT);$('toast').textContent=t;$('toast').hidden=false;toastT=setTimeout(()=>$('toast').hidden=true,4000)}
+function closeDlg(){const d=document.querySelector('.dlg-bg');if(d)d.remove()}
+function instUI(){
+  const app=isApp(),can=!LOCAL&&!app&&(instEv||phoneLike());
+  $('inst').hidden=!can;
+  $('instbox').innerHTML=LOCAL?'':`<div class="instbox"><img src="icons/icon-192.png" alt=""><span class="tx"><b>${app?'앱으로 실행 중':'앱으로 설치'}</b>${app?'홈 화면 아이콘으로 쓰고 있어요':can?'홈 화면에 아이콘을 만들어요':'크롬·엣지: 주소창 오른쪽 설치 아이콘 또는 메뉴 → 앱 설치'}</span>${can?`<button class="btn go" type="button" data-act="install">${instEv?'설치':'설치 방법'}</button>`:''}</div>`}
+function installGuide(){
+  const s=(n,t)=>`<div class="ig-st"><span class="n">${n}</span><span>${t}</span></div>`,here=location.host+location.pathname;
+  const copy='<button class="btn" type="button" data-act="copy">주소 복사</button>',btns=x=>`<div class="ig-btns">${x}</div>`,note=t=>`<p class="ig-note">${t}</p>`;
+  const chrome=`<a class="btn go" href="intent://${here}?install=1#Intent;scheme=https;package=com.android.chrome;end">크롬으로 열기</a>`;
+  const share='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  const inapp=IN_APP?'<small>지금 화면(카카오톡 등 앱 안 브라우저)에서는 설치할 수 없어요</small>':'',done=`<small>홈 화면에 "${APP}" 아이콘이 생겨요</small>`;
+  let h;
+  if(instEv)h=s(1,'아래 <b>지금 설치</b>를 누르고, 뜨는 창에서 <b>설치</b>를 누르면 끝')+btns('<button class="btn go" type="button" data-act="install">지금 설치</button>');
+  else if(IOS_SAFARI)h=s(1,`화면 아래 <b>공유 버튼</b> ${share} 누르기<small>안 보이면 주소창 옆 ⋯ 를 먼저 누르세요</small>`)+s(2,'목록을 위로 올려 <b>홈 화면에 추가</b> 선택')+s(3,'오른쪽 위 <b>추가</b>를 누르면 끝'+done);
+  else if(IS_IOS)h=s(1,'아이폰은 <b>사파리</b>에서 설치해요. 아래 버튼으로 사파리를 여세요'+inapp)+s(2,'사파리에서 <b>설치 방법</b> 창이 열리면 안내대로 3번만 누르면 끝')+btns(`<a class="btn go" href="x-safari-https://${here}?install=1">사파리로 열기</a>${copy}`)+note('버튼이 안 되면 주소를 복사해 사파리 주소창에 붙여 넣으세요.');
+  else if(IS_ANDROID&&/SamsungBrowser/i.test(UA)&&!IN_APP)h=s(1,'화면 아래 <b>메뉴(≡)</b> 누르기')+s(2,'<b>현재 페이지 추가</b> → <b>홈 화면</b> 선택')+s(3,'<b>추가</b>를 누르면 끝'+done)+btns(chrome+copy)+note('크롬으로 열면 버튼 한 번으로 설치돼요.');
+  else if(IS_ANDROID)h=s(1,'아래 <b>크롬으로 열기</b> 누르기'+inapp)+s(2,'크롬에서 열리는 창의 <b>지금 설치</b>를 누르면 끝')+btns(chrome+copy)+note(`이미 크롬이라면 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b>(또는 앱 설치). 전에 설치했다면 홈 화면의 "${APP}" 아이콘으로 여세요.`);
+  else h=s(1,'주소창 오른쪽 <b>설치 아이콘</b> 누르기<small>또는 메뉴 → 앱 설치</small>')+btns(copy);
+  closeDlg();
+  const d=document.createElement('div');d.className='dlg-bg';
+  d.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-label="앱으로 설치"><div class="ig-hd"><img src="icons/icon-192.png" alt=""><h2>앱으로 설치</h2><button class="ig-x" type="button" data-act="close" aria-label="닫기">×</button></div>${h}</div>`;
+  d.addEventListener('click',e=>{if(e.target===d)closeDlg()});document.body.append(d);d.querySelector('.ig-x').focus()}
+async function install(){
+  if(!instEv)return installGuide();
+  closeDlg();const ev=instEv;instEv=null;ev.prompt();
+  const r=await ev.userChoice.catch(()=>null);instUI();
+  if(r&&r.outcome==='accepted')toast(`설치 중이에요. 홈 화면의 "${APP}" 아이콘으로 여세요`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='install')install();else if(b.dataset.act==='close')closeDlg();
+  else navigator.clipboard.writeText(location.origin+location.pathname).then(()=>toast('주소를 복사했어요'),()=>toast('복사하지 못했어요. 주소창의 주소를 길게 눌러 복사해 주세요'))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
+addEventListener('beforeinstallprompt',e=>{if(LOCAL)return;e.preventDefault();instEv=e;instUI();if(document.querySelector('.dlg-bg')||(WANT_INSTALL&&phoneLike()))installGuide()});
+addEventListener('appinstalled',()=>{instEv=null;closeDlg();$('inst').hidden=true;toast(`설치 완료! 홈 화면에 "${APP}" 아이콘이 생겼어요`)});
+if(!LOCAL&&'serviceWorker'in navigator){ // 새 버전이 올라오면 입력 중이 아닐 때 새로고침
+  const sw=navigator.serviceWorker,had=!!sw.controller;let reg,wait=false;
+  const busy=()=>document.querySelector('.dlg-bg')||/INPUT|SELECT/.test(document.activeElement.tagName)||st.route;
+  const apply=()=>busy()?setTimeout(apply,3000):location.reload();
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>reg=r,()=>{});
+  sw.addEventListener('controllerchange',()=>{if(!had||wait)return;
+    fetch('sw.js',{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=/'busan-gas-([^']+)'/.exec(t);if(m&&m[1]!==APP_VER&&!wait){wait=true;apply()}}).catch(()=>{})});
+  const check=()=>{if(reg&&!document.hidden)reg.update().catch(()=>{})};
+  document.addEventListener('visibilitychange',()=>{check();if(!document.hidden&&st.data&&Date.now()/1000-st.data.ts>3*3600)getPrices()});
+  setInterval(check,600000)}
+instUI();if(WANT_INSTALL&&IOS_SAFARI&&!isApp())setTimeout(installGuide,600);
 getPrices().then(()=>{if(st.sort==='dist'&&$('setup').hidden)nearMe()});
 </script>
 </body>
